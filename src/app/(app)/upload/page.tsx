@@ -134,6 +134,16 @@ export default function UploadPage() {
     setCoverage((cov as Record<string, Coverage>) || {});
   }, [supabase]);
 
+  // the WhatsApp group the ERP has linked per store (read-only; refreshed when you come back from linking it in the ERP)
+  const [waGroups, setWaGroups] = useState<{ available: boolean; groups: Record<string, { group: string | null; client: string | null; erpUrl: string | null }>; erpUrl: string }>({ available: false, groups: {}, erpUrl: "" });
+  useEffect(() => {
+    let alive = true;
+    const load = () => fetch("/api/wa-groups").then((r) => (r.ok ? r.json() : null)).then((j) => { if (alive && j && typeof j === "object" && "available" in j) setWaGroups(j); }).catch(() => {});
+    load();
+    window.addEventListener("focus", load);
+    return () => { alive = false; window.removeEventListener("focus", load); };
+  }, []);
+
   // initial load
   useEffect(() => {
     (async () => {
@@ -614,6 +624,13 @@ export default function UploadPage() {
                       : b.dealer}
                   </td>
                   <td>
+                    {!b.cov && b.dealer !== "—" && b.month !== BASELINE && b.month !== "—" && waGroups.available && (() => {
+                      const g = waGroups.groups[b.dealer];
+                      return g?.group
+                        ? <div style={{ fontSize: 11.5, color: "#4ade80", marginBottom: 5, maxWidth: 190 }} title={g.client ? `Client: ${g.client}` : undefined}>● {g.group}</div>
+                        : <div style={{ fontSize: 11.5, color: "#fbbf24", marginBottom: 5, maxWidth: 190 }}>No WhatsApp group linked{" "}
+                            <a href={g?.erpUrl || waGroups.erpUrl || "#"} target="_blank" rel="noopener noreferrer" style={{ color: "#fbbf24", textDecoration: "underline", whiteSpace: "nowrap" }}>Link in ERP ↗</a></div>;
+                    })()}
                     {!b.cov && b.dealer !== "—" && b.month !== BASELINE && b.month !== "—" && (
                       <WeeklyReportButton compact store={b.dealer} week={reportWeek({ tanggal: Object.values(b.bySource).map((u) => u?.meta?.tanggal).find(Boolean), year: b.year, month: b.month, week: b.week })} />
                     )}
