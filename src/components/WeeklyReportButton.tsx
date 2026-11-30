@@ -35,7 +35,7 @@ export default function WeeklyReportButton({ store, week, compact = false }: { s
 
   async function run(action: Action, resend: boolean, current?: Preview) {
     if (busy) return;                                   // one request at a time: a double click is not a second send
-    setBusy(action); setErr("");
+    setBusy(action); setErr(""); setNoGroup(false); setNoGroupWho("");     // a new try starts clean: the group may have been linked in the ERP since
     try {
       const { status, a } = await call(action, resend);
       if (status === 409 && a.error === "no_group") { setNoGroup(true); setNoGroupWho([a.client, a.label].filter(Boolean).join(" · ")); setDialog(null); return; }
@@ -53,7 +53,7 @@ export default function WeeklyReportButton({ store, week, compact = false }: { s
 
   return (
     <div style={{ display: "inline-flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
-      <button className="btn-gold" disabled={!!busy || noGroup || !store} onClick={() => run("preview", false)} style={{ padding: pad, fontSize: compact ? 12 : undefined, whiteSpace: "nowrap" }}
+      <button className="btn-gold" disabled={!!busy || !store} onClick={() => run("preview", false)} style={{ padding: pad, fontSize: compact ? 12 : undefined, whiteSpace: "nowrap" }}
         title="Send weekly report to client group (Oli)">
         {busy === "preview" ? "Preparing… (up to 1 min after an upload)" : compact ? "Send to group (Oli)" : "Send weekly report to client group (Oli)"}
       </button>
