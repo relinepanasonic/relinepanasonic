@@ -18,6 +18,7 @@ const fmtWhen = (v: string | Date) => { const t = new Date(v); return Number.isN
 export default function WeeklyReportButton({ store, week, compact = false }: { store: string; week?: string | null; compact?: boolean }) {
   const [busy, setBusy] = useState<Action | null>(null);
   const [noGroup, setNoGroup] = useState(false);
+  const [noGroupWho, setNoGroupWho] = useState("");        // the client record the ERP looked at, so the user can open that exact one in the ERP
   const [dialog, setDialog] = useState<null | { mode: "preview" | "already"; data: Preview; sentAt?: string; resend: boolean; last: Action }>(null);
   const [err, setErr] = useState("");                    // shown inside the dialog while it is open, else next to the button
   const [sentAt, setSentAt] = useState<Date | null>(null);
@@ -37,7 +38,7 @@ export default function WeeklyReportButton({ store, week, compact = false }: { s
     setBusy(action); setErr("");
     try {
       const { status, a } = await call(action, resend);
-      if (status === 409 && a.error === "no_group") { setNoGroup(true); setDialog(null); return; }
+      if (status === 409 && a.error === "no_group") { setNoGroup(true); setNoGroupWho([a.client, a.label].filter(Boolean).join(" · ")); setDialog(null); return; }
       if (status === 409 && a.error === "already_sent") { setDialog({ mode: "already", data: current || {}, sentAt: a.sentAt, resend: true, last: action }); return; }
       if (status === 200 && a.ok && action === "preview") { setImgBad(false); setDialog({ mode: "preview", data: a, resend, last: "preview" }); return; }
       if (status === 200 && a.ok && action === "send") { setSentAt(new Date()); setDialog(null); return; }
@@ -56,7 +57,7 @@ export default function WeeklyReportButton({ store, week, compact = false }: { s
         title="Send weekly report to client group (Oli)">
         {busy === "preview" ? "Preparing… (up to 1 min after an upload)" : compact ? "Send to group (Oli)" : "Send weekly report to client group (Oli)"}
       </button>
-      {noGroup && <div style={{ fontSize: 12, color: "#fbbf24", maxWidth: 300 }}>{NO_GROUP_TEXT}</div>}
+      {noGroup && <div style={{ fontSize: 12, color: "#fbbf24", maxWidth: 300 }}>{NO_GROUP_TEXT}{noGroupWho && <div style={{ marginTop: 4, color: "var(--text-2)" }}>The ERP looked at: <b>{noGroupWho}</b></div>}</div>}
       {sentAt && !dialog && <div style={{ fontSize: 12, color: "#4ade80" }}>✓ Sent {fmtWhen(sentAt)}</div>}
       {err && !dialog && <div style={{ fontSize: 12, color: "#f87171", maxWidth: 300 }}>{err}</div>}
 
