@@ -106,7 +106,19 @@ describe("POST /api/wa-weekly", () => {
     r = await POST(post({ ...OK, action: "send" })); j = await r.json(); expect([r.status, j.error]).toEqual([502, "erp_unreachable"]);
     const abort = new Error("timeout"); abort.name = "AbortError"; fetchMock.mockRejectedValueOnce(abort);
     r = await POST(post({ ...OK, action: "send" })); j = await r.json(); expect([r.status, j.error]).toEqual([502, "timeout"]);
-    expect(fetchMock).toHaveBeenCalledTimes(4);                         // one call per request, no retries
+    expect(j.message).toMatch(/may have gone out/);                     // a send that timed out: check WhatsApp
+    fetchMock.mockRejectedValueOnce(abort);
+    r = await POST(post({ ...OK, action: "preview" })); j = await r.json(); expect(j.message).toMatch(/Nothing was sent/);   // a preview never sends
+    expect(fetchMock).toHaveBeenCalledTimes(5);                         // one call per request, no retries
+  });
+
+  it("does not call the ERP when the cache rebuild used up the time budget (nothing is sent, press again)", async () => {
+    const { POST } = await import("./route");
+    const now = vi.spyOn(Date, "now");
+    let t = 0; now.mockImplementation(() => (t += 45_000));            // every clock read jumps 45 s: the warm-up "took" most of the 58 s
+    const r = await POST(post({ ...OK, action: "send" })); const j = await r.json();
+    now.mockRestore();
+    expect([r.status, j.error]).toEqual([503, "preparing"]); expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("rebuilds the weekly numbers of the active workspace BEFORE asking the ERP, so the ERP does not hit a stale cache", async () => {

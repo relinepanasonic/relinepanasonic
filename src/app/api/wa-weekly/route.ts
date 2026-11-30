@@ -25,6 +25,7 @@ const ERP_URL = process.env.ERP_WA_CLIENT_WEEKLY_URL || "https://erp.profesoronl
 const TIMEOUT_MS = 55_000;
 const BUDGET_MS = 58_000;        // maxDuration is 60 s: warming the cache and the ERP call share it
 const WARM_MS = 40_000;
+const MIN_ERP_MS = 20_000;       // less than this left for the ERP: do not call it (see below)
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const NO_STORE = { "Cache-Control": "no-store" };
 const KNOWN = ["ok", "store", "label", "client", "week", "group", "status", "caption", "imageUrl", "sent", "detail", "error", "message", "sentAt"] as const;
@@ -75,6 +76,11 @@ export async function POST(req: NextRequest) {
   const payload = { source: "reline", store, workspace: ws.name, ...(week ? { week } : {}), action, resend: b.resend === true, ...(sentBy ? { sentBy } : {}) };
 
   await warmCache(ws.schema);                                          // a failed warm-up is not fatal: the ERP may still find the numbers
+  // The rebuild after an upload can take ~45 s. If it ate the budget, the ERP (it draws the picture, which takes a while) would be cut off
+  // half way, and for a send nobody could tell whether the message went out. Say so BEFORE asking the ERP: nothing is sent, press again.
+  if (BUDGET_MS - (Date.now() - started) < MIN_ERP_MS) {
+    return out({ error: "preparing", message: "The numbers of this upload are still being prepared. Nothing was sent. Wait about a minute and press the button again." }, 503);
+  }
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), Math.max(10_000, Math.min(TIMEOUT_MS, BUDGET_MS - (Date.now() - started))));
   try {
@@ -95,7 +101,7 @@ export async function POST(req: NextRequest) {
     return out(body, status);
   } catch (e) {
     const aborted = e instanceof Error && e.name === "AbortError";
-    return out({ error: aborted ? "timeout" : "erp_unreachable", message: aborted ? "The ERP did not answer in time. Check WhatsApp before sending again: the report may have gone out." : "The ERP could not be reached." }, 502);
+    return out({ error: aborted ? "timeout" : "erp_unreachable", message: aborted ? (action === "send" ? "The ERP did not answer in time. Check WhatsApp before sending again: the report may have gone out." : "The ERP did not answer in time. Nothing was sent. Press the button again.") : "The ERP could not be reached." }, 502);
   } finally {
     clearTimeout(timer);
   }
