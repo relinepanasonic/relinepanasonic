@@ -11,7 +11,7 @@ export const maxDuration = 20;
 //
 // Which WhatsApp group (if any) the accounting ERP has linked for each store of the active workspace; the Upload page shows it next to the
 // "Send to group (Oli)" button. The ERP owns the link (Optimizing > Clients), this route only READS it, ON THE SERVER (ERP_API_KEY never reaches the browser).
-//   ERP side:  GET {ERP_WA_CLIENT_GROUPS_URL}?source=reline&workspace=<workspace name>   Authorization: Bearer ERP_API_KEY
+//   ERP side:  GET {ERP_WA_CLIENT_GROUPS_URL}?source=reline&workspace=<workspace name>&fresh=1   (fresh=1 skips the ERP 5-minute cache)   Authorization: Bearer ERP_API_KEY
 //              -> { rows: [{ store, client?, group: string | null, erpUrl? }] }
 //   Here:      { available: boolean, groups: { [store]: { group, client?, erpUrl? } }, erpUrl }
 // While the ERP has no such endpoint (404 / error / timeout) `available` is false and the Upload page simply shows nothing extra.
@@ -41,7 +41,7 @@ export async function GET() {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 12_000);
   try {
-    const res = await fetch(`${ERP_URL}?source=reline&workspace=${encodeURIComponent(ws.name)}`, { headers: { Authorization: `Bearer ${key}` }, signal: ctl.signal, cache: "no-store" });
+    const res = await fetch(`${ERP_URL}?source=reline&workspace=${encodeURIComponent(ws.name)}&fresh=1`, { headers: { Authorization: `Bearer ${key}` }, signal: ctl.signal, cache: "no-store" });
     if (!res.ok) return out({ available: false, groups: {}, erpUrl });
     const j = (await res.json().catch(() => null)) as { rows?: Row[] } | null;
     if (!j || !Array.isArray(j.rows)) return out({ available: false, groups: {}, erpUrl });

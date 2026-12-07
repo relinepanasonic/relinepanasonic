@@ -35,7 +35,7 @@ describe("GET /api/wa-groups", () => {
     expect(j.groups["One Stop - Sunter"]).toEqual({ group: "One Stop WA", client: "PT. Paradise", erpUrl: "https://erp.example/clients/42" });
     expect(j.groups["Multi - Tangerang"]).toEqual({ group: null, client: null, erpUrl: null });
     expect(Object.keys(j.groups)).toHaveLength(2);
-    const [url, init] = fetchMock.mock.calls[0]; expect(String(url)).toMatch(/source=reline&workspace=/); expect(init.headers.Authorization).toBe("Bearer test-only-key");
+    const [url, init] = fetchMock.mock.calls[0]; expect(String(url)).toMatch(/source=reline&workspace=.*&fresh=1/); expect(init.headers.Authorization).toBe("Bearer test-only-key");
     expect(JSON.stringify(j)).not.toContain("test-only-key");
   });
 
