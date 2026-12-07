@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
 
   const ready = await weeksReady(supabase, store, target);
   if (!ready) return err("bad_request", "Could not check the uploaded weeks.", 500);
-  if (!ready.ok) return err("not_ready", `${store} has ${ready.weeks} of ${WEEKS_NEEDED} weeks with all 5 files in ${target.name} ${target.year}.`, 400);
+  if (!ready.ok) return err("not_ready", `${store} has ${ready.weeks} of ${WEEKS_NEEDED} complete weeks in ${target.name} ${target.year}.`, 400);
 
   const r = await renderBodPdf(supabase, { year: String(target.year), month: target.name, dealer: store, lang: "id" });
   if (!r.ok) return err("no_data", r.error, r.status);

@@ -27,8 +27,8 @@ export default function MonthlyReportPanel({ uploads, erpUrl, ym, onYm }: { uplo
         <div style={{ flex: "1 1 420px" }}>
           <h3 style={{ margin: 0 }}>Weekly and monthly client report</h3>
           <div className="hint">
-            Send each week’s report under its week (it appears as soon as a week has files), and when the month is over send its monthly report here, once per store. A store needs at least {WEEKS_NEEDED} weeks with all 5 files
-            (Performa, SPOS, Ads, GMV Auto, Group Ads); weeks run Monday to Sunday and belong to the month of their Monday. Nothing is sent without your click.
+            Send each week’s report under its week (it appears as soon as a week has files), and when the month is over send its monthly report here, once per store. A store needs at least {WEEKS_NEEDED} complete weeks
+            (Performa, SPOS, Ads, GMV Auto, Group Ads; Sumber Multi - Cinere, Multi - Tangerang and One Stop - Sunter need only Performa, SPOS and Ads); weeks run Monday to Sunday and belong to the month of their Monday. Nothing is sent without your click.
           </div>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
@@ -51,8 +51,8 @@ export default function MonthlyReportPanel({ uploads, erpUrl, ym, onYm }: { uplo
                 {Array.from({ length: maxWeeks }, (_, i) => {
                   const w = r.detail[i];
                   if (!w) return <td key={i} className="num" style={{ color: "var(--muted)" }}>·</td>;
-                  const tip = w.complete ? `Week of ${dayMon(w.monday)}: all 5 files` : `Week of ${dayMon(w.monday)}: missing ${w.missing.map((k) => FILE_LABELS[k] ?? k).join(", ")}`;
-                  const mark = w.complete ? "✓" : w.have.length ? `${w.have.length}/5` : "✗";
+                  const tip = w.complete ? `Week of ${dayMon(w.monday)}: complete` : `Week of ${dayMon(w.monday)}: missing ${w.missing.map((k) => FILE_LABELS[k] ?? k).join(", ")}`;
+                  const mark = w.complete ? "✓" : w.have.length ? `${w.need - w.missing.length}/${w.need}` : "✗";
                   return (
                     <td key={i} className="num" style={{ verticalAlign: "top", paddingTop: 10 }}>
                       <div title={tip} style={{ color: w.complete ? "#4ade80" : w.have.length ? "#fbbf24" : "#f87171", fontWeight: 700, cursor: "help", marginBottom: 6 }}>{mark}</div>
@@ -68,7 +68,7 @@ export default function MonthlyReportPanel({ uploads, erpUrl, ym, onYm }: { uplo
           </tbody>
         </table>
       </div>
-      {parseYm(target.ym) && <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 8 }}>✓ all 5 files · 3/5 = three of the five files uploaded · ✗ nothing uploaded. Hover a mark to see what is missing. &ldquo;Send weekly&rdquo; sends that week’s report to the client group (Oli).</div>}
+      {parseYm(target.ym) && <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 8 }}>✓ week complete · 3/5 = three of the five needed files uploaded · ✗ nothing uploaded. Hover a mark to see what is missing. &ldquo;Send weekly&rdquo; sends that week’s report to the client group (Oli).</div>}
     </div>
   );
 }

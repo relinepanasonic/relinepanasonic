@@ -8,8 +8,7 @@ import { useWorkspaceId } from "@/lib/useWorkspace";
 import { fmtDateTime } from "@/lib/dates";
 import { MONTH_LIST, type DataSource } from "@/lib/parse";
 import WeeklyReportButton from "@/components/WeeklyReportButton";
-import MonthlyReportPanel, { MONTHLY_PANEL_ID } from "@/components/MonthlyReportPanel";
-import { parseYm, previousMonth } from "@/lib/monthlyReport";
+import MonthlyReportPanel from "@/components/MonthlyReportPanel";
 import { reportWeek } from "@/lib/erpWeekly";
 
 export const dynamic = "force-dynamic";
@@ -400,12 +399,6 @@ export default function UploadPage() {
   );
 
   const isBaseline = form.bulan === BASELINE;
-  // YYYY-MM of a log row, only when that month is over (the Monthly client report can be opened for it)
-  const monthOfBatch = (year: number | null, bulan: string) => {
-    const i = MONTH_LIST.indexOf(bulan); if (year == null || i < 0 || i > 11) return null;
-    const t = parseYm(`${year}-${String(i + 1).padStart(2, "0")}`); const p = previousMonth();
-    return t && t.year * 12 + t.monthIndex <= p.year * 12 + p.monthIndex ? t.ym : null;
-  };
 
   function fmtWhen(iso: string): string {
     return fmtDateTime(iso);
@@ -589,7 +582,7 @@ export default function UploadPage() {
             <thead>
               <tr>
                 <th>Time Upload</th><th>Month</th><th>Week</th><th>Admin</th><th>File</th>
-                <th>Tipe</th><th>City</th><th>Dealer</th><th>Client group</th><th></th>
+                <th>Tipe</th><th>City</th><th>Dealer</th><th></th>
               </tr>
             </thead>
             <tbody>
@@ -635,27 +628,11 @@ export default function UploadPage() {
                           : <Multi items={b.cov.stores} />)
                       : b.dealer}
                   </td>
-                  <td>
-                    {!b.cov && b.dealer !== "—" && b.month !== BASELINE && b.month !== "—" && waGroups.available && (() => {
-                      const g = waGroups.groups[b.dealer];
-                      return g?.group
-                        ? <div style={{ fontSize: 11.5, color: "#4ade80", marginBottom: 5, maxWidth: 190 }} title={g.client ? `Client: ${g.client}` : undefined}>● {g.group}</div>
-                        : <div style={{ fontSize: 11.5, color: "#fbbf24", marginBottom: 5, maxWidth: 190 }}>No WhatsApp group linked{" "}
-                            <a href={g?.erpUrl || waGroups.erpUrl || "#"} target="_blank" rel="noopener noreferrer" style={{ color: "#fbbf24", textDecoration: "underline", whiteSpace: "nowrap" }}>Link in ERP ↗</a></div>;
-                    })()}
-                    {!b.cov && b.dealer !== "—" && b.month !== BASELINE && b.month !== "—" && (
-                      <WeeklyReportButton compact store={b.dealer} week={reportWeek({ tanggal: Object.values(b.bySource).map((u) => u?.meta?.tanggal).find(Boolean), year: b.year, month: b.month, week: b.week })} />
-                    )}
-                    {!b.cov && b.dealer !== "—" && b.month !== BASELINE && b.month !== "—" && (() => {
-                      const ym = monthOfBatch(b.year, b.month);
-                      return ym ? <div><a href={"#" + MONTHLY_PANEL_ID} onClick={() => setMonthlyYm(ym)} style={{ display: "inline-block", marginTop: 6, fontSize: 11.5, color: "var(--gold)", textDecoration: "underline" }}>Monthly report →</a></div> : null;
-                    })()}
-                  </td>
                   <td><button onClick={() => delBatch(b)} style={delBtnStyle}>Delete</button></td>
                 </tr>
               ))}
               {shownBatches.length === 0 && (
-                <tr><td colSpan={10} style={{ color: "var(--muted)", textAlign: "center", padding: 20 }}>
+                <tr><td colSpan={9} style={{ color: "var(--muted)", textAlign: "center", padding: 20 }}>
                   {uploads.length ? "No uploads match these filters" : "No uploads yet"}
                 </td></tr>
               )}

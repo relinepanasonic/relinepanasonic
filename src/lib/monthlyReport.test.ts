@@ -50,6 +50,12 @@ describe("monthly report rules", () => {
     expect(storesOfMonth(ups, nov).map((x) => x.store)).toEqual(["A", "B"]);
   });
 
+  it("three files complete a week for Sumber Multi, Multi Tangerang and One Stop; other stores still need all 5", () => {
+    for (const s of ["Sumber Multi - Cinere", "Multi - Tangerang", "One Stop - Sunter"]) expect(completeWeeks(week(s, "2026-11-02", ["gmvmax", "group"]), s, nov)).toEqual(["2026-11-02"]);
+    expect(completeWeeks(week("Miami - Surabaya", "2026-11-02", ["gmvmax", "group"]), "Miami - Surabaya", nov)).toEqual([]);
+    expect(completeWeeks(week("One Stop - Sunter", "2026-11-02", ["spos", "group"]), "One Stop - Sunter", nov)).toEqual([]);
+  });
+
   it("a month is finished once it is over: the previous month and older, never the current or a future one", () => {
     const now = new Date("2026-12-07T03:00:00Z");
     expect(isFinished(parseYm("2026-11")!, now)).toBe(true);

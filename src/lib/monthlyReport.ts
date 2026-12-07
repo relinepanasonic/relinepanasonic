@@ -2,12 +2,18 @@ import { reportWeek } from "@/lib/erpWeekly";
 
 // "Finish all report" (the monthly client report): which month is offered and when a store is ready for it.
 //   - Weeks run Monday to Sunday and belong to the month of their MONDAY.
-//   - A week is complete when all 5 files are there: Performa, SPOS, Ads, GMV Auto, Group Ads.
+//   - A week is complete when all 5 files are there: Performa, SPOS, Ads, GMV Auto, Group Ads. Some stores need only Performa, SPOS and Ads (below).
 //   - Only the PREVIOUS month is ever offered (never the current one); it needs at least 4 complete weeks, also in a month with 5 weeks.
 
 export const WEEKS_NEEDED = 4;
 export const FILE_KEYS = ["perf", "spos", "ads", "gmvmax", "group"] as const;
 const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+// Stores whose weeks are complete with 3 files: only these exports can be obtained for them (store names exactly as uploaded)
+const THREE_FILE_STORES = ["Sumber Multi - Cinere", "Multi - Tangerang", "One Stop - Sunter"];
+export function requiredFiles(store: string): readonly string[] {
+  return THREE_FILE_STORES.includes(store) ? ["perf", "spos", "ads"] : FILE_KEYS;
+}
 
 export type UploadLite = {
   source: string;
@@ -60,8 +66,8 @@ export function mondaysOf(t: TargetMonth): string[] {
   return out;
 }
 
-export type WeekDetail = { monday: string; have: string[]; missing: string[]; complete: boolean };
-// per Monday of the month: which of the 5 files this store has (a week nobody uploaded has all 5 missing)
+export type WeekDetail = { monday: string; have: string[]; missing: string[]; need: number; complete: boolean };
+// per Monday of the month: which files this store has and which required ones are missing (a week nobody uploaded misses all of them)
 export function weekDetail(uploads: UploadLite[], store: string, target: TargetMonth): WeekDetail[] {
   const byMonday = new Map<string, Set<string>>();
   for (const u of uploads) {
@@ -75,12 +81,13 @@ export function weekDetail(uploads: UploadLite[], store: string, target: TargetM
   const mondays = [...new Set([...mondaysOf(target), ...byMonday.keys()])].sort();
   return mondays.map((monday) => {
     const got = byMonday.get(monday) ?? new Set<string>();
-    const missing = FILE_KEYS.filter((k) => !got.has(k));
-    return { monday, have: FILE_KEYS.filter((k) => got.has(k)), missing, complete: missing.length === 0 };
+    const need = requiredFiles(store);
+    const missing = need.filter((k) => !got.has(k));
+    return { monday, have: FILE_KEYS.filter((k) => got.has(k)), missing, need: need.length, complete: missing.length === 0 };
   });
 }
 
-// the Mondays of the weeks that have all 5 files, for one store and one month
+// the Mondays of the complete weeks (all required files), for one store and one month
 export function completeWeeks(uploads: UploadLite[], store: string, target: TargetMonth): string[] {
   return weekDetail(uploads, store, target).filter((w) => w.complete).map((w) => w.monday);
 }

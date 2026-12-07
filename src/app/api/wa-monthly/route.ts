@@ -98,7 +98,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!exists) return out({ error: "bad_request", message: `No data for dealer "${store}" in this workspace.` }, 400);
   const ready = await weeksReady(w.supabase, store, target);
   if (!ready) return out({ error: "bad_request", message: "Could not check the uploaded weeks." }, 500);
-  if (!ready.ok) return out({ error: "not_ready", message: `${store} has ${ready.weeks} of ${WEEKS_NEEDED} weeks with all 5 files in ${target.name} ${target.year}.` }, 400);
+  if (!ready.ok) return out({ error: "not_ready", message: `${store} has ${ready.weeks} of ${WEEKS_NEEDED} complete weeks in ${target.name} ${target.year}.` }, 400);
 
   const fd = new FormData();
   fd.set("source", "reline");
