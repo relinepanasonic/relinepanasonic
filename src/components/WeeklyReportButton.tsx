@@ -15,7 +15,7 @@ const JKT = "Asia/Jakarta";
 const fmtDay = (d?: string) => { if (!d) return "—"; const t = new Date(d + "T00:00:00Z"); return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); };
 const fmtWhen = (v: string | Date) => { const t = new Date(v); return Number.isNaN(t.getTime()) ? String(v) : t.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: JKT }) + " WIB"; };
 
-export default function WeeklyReportButton({ store, week, compact = false }: { store: string; week?: string | null; compact?: boolean }) {
+export default function WeeklyReportButton({ store, week, compact = false, mini = false }: { store: string; week?: string | null; compact?: boolean; mini?: boolean }) {
   const [busy, setBusy] = useState<Action | null>(null);
   const [noGroup, setNoGroup] = useState(false);
   const [noGroupWho, setNoGroupWho] = useState("");        // the client record the ERP looked at, so the user can open that exact one in the ERP
@@ -49,17 +49,18 @@ export default function WeeklyReportButton({ store, week, compact = false }: { s
   }
 
   const close = () => { if (!busy) { setDialog(null); setErr(""); } };
-  const pad = compact ? "6px 12px" : "10px 22px";
+  const pad = mini ? "3px 9px" : compact ? "6px 12px" : "10px 22px";
+  const noteW = mini ? 150 : 300;
 
   return (
     <div style={{ display: "inline-flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
-      <button className="btn-gold" disabled={!!busy || !store} onClick={() => run("preview", false)} style={{ padding: pad, fontSize: compact ? 12 : undefined, whiteSpace: "nowrap" }}
+      <button className="btn-gold" disabled={!!busy || !store} onClick={() => run("preview", false)} style={{ padding: pad, fontSize: mini ? 11 : compact ? 12 : undefined, whiteSpace: "nowrap" }}
         title="Send weekly report to client group (Oli)">
-        {busy === "preview" ? "Preparing… (up to 1 min after an upload)" : compact ? "Send to group (Oli)" : "Send weekly report to client group (Oli)"}
+        {busy === "preview" ? (mini ? "Preparing…" : "Preparing… (up to 1 min after an upload)") : mini ? "Send weekly" : compact ? "Send to group (Oli)" : "Send weekly report to client group (Oli)"}
       </button>
-      {noGroup && <div style={{ fontSize: 12, color: "#fbbf24", maxWidth: 300 }}>{NO_GROUP_TEXT}{noGroupWho && <div style={{ marginTop: 4, color: "var(--text-2)" }}>The ERP looked at: <b>{noGroupWho}</b></div>}</div>}
+      {noGroup && <div style={{ fontSize: 12, color: "#fbbf24", maxWidth: noteW }}>{NO_GROUP_TEXT}{noGroupWho && <div style={{ marginTop: 4, color: "var(--text-2)" }}>The ERP looked at: <b>{noGroupWho}</b></div>}</div>}
       {sentAt && !dialog && <div style={{ fontSize: 12, color: "#4ade80" }}>✓ Sent {fmtWhen(sentAt)}</div>}
-      {err && !dialog && <div style={{ fontSize: 12, color: "#f87171", maxWidth: 300 }}>{err}</div>}
+      {err && !dialog && <div style={{ fontSize: 12, color: "#f87171", maxWidth: noteW }}>{err}</div>}
 
       {dialog && typeof document !== "undefined" && createPortal(
         <div onClick={close} style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(2,6,16,.72)", backdropFilter: "blur(6px)", display: "flex", alignItems: "flex-start", justifyContent: "center", overflowY: "auto", padding: "4vh 12px" }}>

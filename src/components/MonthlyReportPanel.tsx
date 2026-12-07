@@ -1,6 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import MonthlyReportButton from "@/components/MonthlyReportButton";
+import WeeklyReportButton from "@/components/WeeklyReportButton";
 import { FILE_LABELS, monthOptions, parseYm, storesOfMonth, WEEKS_NEEDED, type UploadLite } from "@/lib/monthlyReport";
 
 // Upload page: the monthly client report ("Finish all report"). The files and the weekly report go out every week; this panel is where a FINISHED
@@ -24,9 +25,9 @@ export default function MonthlyReportPanel({ uploads, erpUrl, ym, onYm }: { uplo
     <div className="panel" id={MONTHLY_PANEL_ID} style={{ marginTop: 18 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 12, marginBottom: 14 }}>
         <div style={{ flex: "1 1 420px" }}>
-          <h3 style={{ margin: 0 }}>Monthly client report</h3>
+          <h3 style={{ margin: 0 }}>Weekly and monthly client report</h3>
           <div className="hint">
-            Files and the weekly report go out every week. When a month is over, send its monthly report here, once per store. A store needs at least {WEEKS_NEEDED} weeks with all 5 files
+            Send each week’s report under its week (it appears as soon as a week has files), and when the month is over send its monthly report here, once per store. A store needs at least {WEEKS_NEEDED} weeks with all 5 files
             (Performa, SPOS, Ads, GMV Auto, Group Ads); weeks run Monday to Sunday and belong to the month of their Monday. Nothing is sent without your click.
           </div>
         </div>
@@ -51,7 +52,13 @@ export default function MonthlyReportPanel({ uploads, erpUrl, ym, onYm }: { uplo
                   const w = r.detail[i];
                   if (!w) return <td key={i} className="num" style={{ color: "var(--muted)" }}>·</td>;
                   const tip = w.complete ? `Week of ${dayMon(w.monday)}: all 5 files` : `Week of ${dayMon(w.monday)}: missing ${w.missing.map((k) => FILE_LABELS[k] ?? k).join(", ")}`;
-                  return <td key={i} className="num" title={tip} style={{ color: w.complete ? "#4ade80" : w.have.length ? "#fbbf24" : "#f87171", fontWeight: 700, cursor: "help" }}>{w.complete ? "✓" : w.have.length ? `${w.have.length}/5` : "✗"}</td>;
+                  const mark = w.complete ? "✓" : w.have.length ? `${w.have.length}/5` : "✗";
+                  return (
+                    <td key={i} className="num" style={{ verticalAlign: "top", paddingTop: 10 }}>
+                      <div title={tip} style={{ color: w.complete ? "#4ade80" : w.have.length ? "#fbbf24" : "#f87171", fontWeight: 700, cursor: "help", marginBottom: 6 }}>{mark}</div>
+                      {w.have.length > 0 && <WeeklyReportButton mini store={r.store} week={w.monday} />}
+                    </td>
+                  );
                 })}
                 <td className="num" style={{ fontWeight: 700 }}>{r.weeks}</td>
                 <td><MonthlyReportButton key={`${r.store}|${target.ym}`} store={r.store} ym={target.ym} weeks={r.weeks} erpUrl={erpUrl} /></td>
@@ -61,7 +68,7 @@ export default function MonthlyReportPanel({ uploads, erpUrl, ym, onYm }: { uplo
           </tbody>
         </table>
       </div>
-      {parseYm(target.ym) && <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 8 }}>✓ all 5 files · 3/5 = three of the five files uploaded · ✗ nothing uploaded. Hover a cell to see what is missing.</div>}
+      {parseYm(target.ym) && <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 8 }}>✓ all 5 files · 3/5 = three of the five files uploaded · ✗ nothing uploaded. Hover a mark to see what is missing. &ldquo;Send weekly&rdquo; sends that week’s report to the client group (Oli).</div>}
     </div>
   );
 }
