@@ -41,8 +41,28 @@ export function parseYm(ym: unknown): TargetMonth | null {
   return { year: y, monthIndex: i, name: MONTHS[i], ym: `${m[1]}-${m[2]}` };
 }
 
-// the Mondays (YYYY-MM-DD) of the weeks that complete the 5 files, for one store and one month
-export function completeWeeks(uploads: UploadLite[], store: string, target: TargetMonth): string[] {
+export const FILE_LABELS: Record<string, string> = { perf: "Performa", spos: "SPOS", ads: "Ads", gmvmax: "GMV Auto", group: "Group Ads" };
+
+// a month can be finished once it is over: the previous month or any earlier one, never the current or a future month
+export function isFinished(t: TargetMonth, now: Date = new Date()): boolean {
+  const p = previousMonth(now);
+  return t.year * 12 + t.monthIndex <= p.year * 12 + p.monthIndex;
+}
+
+// every Monday (YYYY-MM-DD) of the month: the weeks that belong to it
+export function mondaysOf(t: TargetMonth): string[] {
+  const out: string[] = [];
+  for (let d = 1; d <= 31; d++) {
+    const dt = new Date(Date.UTC(t.year, t.monthIndex, d));
+    if (dt.getUTCMonth() !== t.monthIndex) break;
+    if (dt.getUTCDay() === 1) out.push(dt.toISOString().slice(0, 10));
+  }
+  return out;
+}
+
+export type WeekDetail = { monday: string; have: string[]; missing: string[]; complete: boolean };
+// per Monday of the month: which of the 5 files this store has (a week nobody uploaded has all 5 missing)
+export function weekDetail(uploads: UploadLite[], store: string, target: TargetMonth): WeekDetail[] {
   const byMonday = new Map<string, Set<string>>();
   for (const u of uploads) {
     if (u.meta?.store_name !== store) continue;
@@ -52,11 +72,21 @@ export function completeWeeks(uploads: UploadLite[], store: string, target: Targ
     set.add(fileKey(u));
     byMonday.set(monday, set);
   }
-  return [...byMonday.entries()].filter(([, s]) => FILE_KEYS.every((k) => s.has(k))).map(([d]) => d).sort();
+  const mondays = [...new Set([...mondaysOf(target), ...byMonday.keys()])].sort();
+  return mondays.map((monday) => {
+    const got = byMonday.get(monday) ?? new Set<string>();
+    const missing = FILE_KEYS.filter((k) => !got.has(k));
+    return { monday, have: FILE_KEYS.filter((k) => got.has(k)), missing, complete: missing.length === 0 };
+  });
 }
 
-// the stores that have any upload in that month (by the Monday of the upload), with how many weeks are complete
-export function storesOfMonth(uploads: UploadLite[], target: TargetMonth): { store: string; weeks: number }[] {
+// the Mondays of the weeks that have all 5 files, for one store and one month
+export function completeWeeks(uploads: UploadLite[], store: string, target: TargetMonth): string[] {
+  return weekDetail(uploads, store, target).filter((w) => w.complete).map((w) => w.monday);
+}
+
+// the stores that have any upload in that month (by the Monday of the upload), with their weeks
+export function storesOfMonth(uploads: UploadLite[], target: TargetMonth): { store: string; weeks: number; detail: WeekDetail[] }[] {
   const names = new Set<string>();
   for (const u of uploads) {
     const s = u.meta?.store_name;
@@ -64,5 +94,22 @@ export function storesOfMonth(uploads: UploadLite[], target: TargetMonth): { sto
     const monday = reportWeek({ tanggal: u.meta?.tanggal, year: u.meta?.year, month: u.meta?.bulan, week: u.meta?.week });
     if (monday && monday.slice(0, 7) === target.ym) names.add(s);
   }
-  return [...names].sort((a, b) => a.localeCompare(b)).map((store) => ({ store, weeks: completeWeeks(uploads, store, target).length }));
+  return [...names].sort((a, b) => a.localeCompare(b)).map((store) => {
+    const detail = weekDetail(uploads, store, target);
+    return { store, weeks: detail.filter((w) => w.complete).length, detail };
+  });
+}
+
+// the months to pick from: from the first month with an upload up to the previous month (newest first); the current month is never offered
+export function monthOptions(uploads: UploadLite[], now: Date = new Date()): TargetMonth[] {
+  const last = previousMonth(now);
+  let first = last.year * 12 + last.monthIndex;
+  for (const u of uploads) {
+    const monday = reportWeek({ tanggal: u.meta?.tanggal, year: u.meta?.year, month: u.meta?.bulan, week: u.meta?.week });
+    const t = monday ? parseYm(monday.slice(0, 7)) : null;
+    if (t) first = Math.min(first, t.year * 12 + t.monthIndex);
+  }
+  const out: TargetMonth[] = [];
+  for (let k = last.year * 12 + last.monthIndex; k >= first; k--) out.push(parseYm(`${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, "0")}`)!);
+  return out;
 }

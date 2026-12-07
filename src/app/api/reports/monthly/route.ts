@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { renderBodPdf } from "@/lib/renderBodPdf";
-import { parseYm, previousMonth, WEEKS_NEEDED } from "@/lib/monthlyReport";
+import { isFinished, parseYm, WEEKS_NEEDED } from "@/lib/monthlyReport";
 import { weeksReady } from "@/lib/monthlyReport.server";
 
 export const runtime = "nodejs";
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   const store = typeof b.store === "string" ? b.store.trim() : "";
   const target = parseYm(b.month);
   if (!store || store.length > 200 || !target) return err("bad_request", "Pick a store and a month (YYYY-MM).", 400);
-  if (target.ym !== previousMonth().ym) return err("not_finished", "Only the previous month can be finished, never the current one.", 400);
+  if (!isFinished(target)) return err("not_finished", "This month is not over yet.", 400);
 
   const ready = await weeksReady(supabase, store, target);
   if (!ready) return err("bad_request", "Could not check the uploaded weeks.", 500);

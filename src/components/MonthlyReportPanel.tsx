@@ -1,37 +1,67 @@
 "use client";
 import { useMemo } from "react";
 import MonthlyReportButton from "@/components/MonthlyReportButton";
-import { previousMonth, storesOfMonth, WEEKS_NEEDED, type UploadLite } from "@/lib/monthlyReport";
+import { FILE_LABELS, monthOptions, parseYm, storesOfMonth, WEEKS_NEEDED, type UploadLite } from "@/lib/monthlyReport";
 
-// Upload page: the monthly client report ("Finish all report") of the PREVIOUS month, one row per store, next to the weekly report of the Upload Log.
-//   Stages: Weekly files (5 per week) -> Weekly report sent -> Month finished (previous month only) -> Finish all report -> Sent to Oli.
-export default function MonthlyReportPanel({ uploads, erpUrl }: { uploads: UploadLite[]; erpUrl?: string }) {
-  const target = useMemo(() => previousMonth(), []);
-  const rows = useMemo(() => storesOfMonth(uploads, target), [uploads, target]);
-  if (!rows.length) return null;
+// Upload page: the monthly client report ("Finish all report"). The files and the weekly report go out every week; this panel is where a FINISHED
+// month is sent, once, to the client's WhatsApp group (Oli). Pick the Year and Month, then each store shows its weeks (all 5 files = ✓) and its button.
+//   Stages: Weekly files (5 per week) -> Weekly report sent -> Month finished -> Finish all report -> Sent to Oli.
+export const MONTHLY_PANEL_ID = "monthly-report";
+const dayMon = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+export default function MonthlyReportPanel({ uploads, erpUrl, ym, onYm }: { uploads: UploadLite[]; erpUrl?: string; ym: string | null; onYm: (ym: string) => void }) {
+  const options = useMemo(() => monthOptions(uploads), [uploads]);
+  const target = useMemo(() => options.find((o) => o.ym === ym) ?? options[0], [options, ym]);
+  const rows = useMemo(() => (target ? storesOfMonth(uploads, target) : []), [uploads, target]);
+  if (!target) return null;
+  const years = [...new Set(options.map((o) => o.year))];
+  const months = options.filter((o) => o.year === target.year);
+  const ready = rows.filter((r) => r.weeks >= WEEKS_NEEDED).length;
+  const maxWeeks = Math.max(5, ...rows.map((r) => r.detail.length));
+  const pick = (y: number, monthIndex?: number) => { const o = options.find((x) => x.year === y && (monthIndex == null || x.monthIndex === monthIndex)) ?? options.find((x) => x.year === y); if (o) onYm(o.ym); };
+
   return (
-    <div className="panel" style={{ marginTop: 18 }}>
-      <div style={{ marginBottom: 14 }}>
-        <h3 style={{ margin: 0 }}>Monthly client report · {target.name} {target.year}</h3>
-        <div className="hint">
-          A month can be finished once it is over. A store needs at least {WEEKS_NEEDED} weeks with all 5 files (Performa, SPOS, Ads, GMV Auto, Group Ads); weeks run Monday to Sunday and belong to the month of their Monday.
-          Press <b>Finish all report</b> to build the report and send it to the client&apos;s WhatsApp group (Oli). Nothing is sent without your click.
+    <div className="panel" id={MONTHLY_PANEL_ID} style={{ marginTop: 18 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 12, marginBottom: 14 }}>
+        <div style={{ flex: "1 1 420px" }}>
+          <h3 style={{ margin: 0 }}>Monthly client report</h3>
+          <div className="hint">
+            Files and the weekly report go out every week. When a month is over, send its monthly report here, once per store. A store needs at least {WEEKS_NEEDED} weeks with all 5 files
+            (Performa, SPOS, Ads, GMV Auto, Group Ads); weeks run Monday to Sunday and belong to the month of their Monday. Nothing is sent without your click.
+          </div>
         </div>
+        <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
+          <label className="fld" style={{ minWidth: 110 }}><span style={{ fontSize: 12, color: "var(--muted)" }}>Year</span>
+            <select value={target.year} onChange={(e) => pick(Number(e.target.value))}>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></label>
+          <label className="fld" style={{ minWidth: 150 }}><span style={{ fontSize: 12, color: "var(--muted)" }}>Month</span>
+            <select value={target.ym} onChange={(e) => onYm(e.target.value)}>{months.map((o) => <option key={o.ym} value={o.ym}>{o.name}</option>)}</select></label>
+        </div>
+      </div>
+      <div style={{ fontSize: 13, color: "var(--text-2)", marginBottom: 10 }}>
+        <b style={{ color: "#fff" }}>{target.name} {target.year}</b> · {rows.length} store{rows.length === 1 ? "" : "s"} with uploads · <b style={{ color: ready ? "#4ade80" : "#fbbf24" }}>{ready}</b> ready to send
       </div>
       <div className="tbl-wrap">
         <table className="tbl">
-          <thead><tr><th>Store</th><th className="num">Weeks complete</th><th>Monthly report</th></tr></thead>
+          <thead><tr><th>Store</th>{Array.from({ length: maxWeeks }, (_, i) => <th key={i} className="num">W{i + 1}</th>)}<th className="num">Complete</th><th>Monthly report</th></tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.store}>
+              <tr key={`${r.store}|${target.ym}`}>
                 <td style={{ fontWeight: 600 }}>{r.store}</td>
-                <td className="num">{r.weeks}</td>
-                <td><MonthlyReportButton store={r.store} ym={target.ym} weeks={r.weeks} erpUrl={erpUrl} /></td>
+                {Array.from({ length: maxWeeks }, (_, i) => {
+                  const w = r.detail[i];
+                  if (!w) return <td key={i} className="num" style={{ color: "var(--muted)" }}>·</td>;
+                  const tip = w.complete ? `Week of ${dayMon(w.monday)}: all 5 files` : `Week of ${dayMon(w.monday)}: missing ${w.missing.map((k) => FILE_LABELS[k] ?? k).join(", ")}`;
+                  return <td key={i} className="num" title={tip} style={{ color: w.complete ? "#4ade80" : w.have.length ? "#fbbf24" : "#f87171", fontWeight: 700, cursor: "help" }}>{w.complete ? "✓" : w.have.length ? `${w.have.length}/5` : "✗"}</td>;
+                })}
+                <td className="num" style={{ fontWeight: 700 }}>{r.weeks}</td>
+                <td><MonthlyReportButton key={`${r.store}|${target.ym}`} store={r.store} ym={target.ym} weeks={r.weeks} erpUrl={erpUrl} /></td>
               </tr>
             ))}
+            {rows.length === 0 && <tr><td colSpan={maxWeeks + 3} style={{ textAlign: "center", color: "var(--muted)", padding: 20 }}>No uploads in {target.name} {target.year}.</td></tr>}
           </tbody>
         </table>
       </div>
+      {parseYm(target.ym) && <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 8 }}>✓ all 5 files · 3/5 = three of the five files uploaded · ✗ nothing uploaded. Hover a cell to see what is missing.</div>}
     </div>
   );
 }

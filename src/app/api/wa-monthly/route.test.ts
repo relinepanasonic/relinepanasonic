@@ -91,6 +91,15 @@ describe("/api/wa-monthly", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("an older finished month can be sent too; the current and a future month cannot", async () => {
+    const { POST } = await import("./route");
+    uploads = ["2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26"].flatMap(week);
+    erp(200, { ok: true, sent: true });
+    expect((await POST(post({ store: "S", month: "2026-10" }))).status).toBe(200);
+    expect((await POST(post({ store: "S", month: "2027-01" }))).status).toBe(400);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("a month with 5 weeks still needs only 4", async () => {
     const { POST } = await import("./route");
     uploads = [...FOUR, ...week("2026-11-30").slice(0, 2)];

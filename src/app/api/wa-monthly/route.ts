@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { currentWorkspaceId } from "@/lib/workspace-server";
 import { workspaceById } from "@/lib/workspace";
-import { parseYm, previousMonth, WEEKS_NEEDED } from "@/lib/monthlyReport";
+import { isFinished, parseYm, WEEKS_NEEDED } from "@/lib/monthlyReport";
 import { weeksReady } from "@/lib/monthlyReport.server";
 
 export const runtime = "nodejs";
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const file = form.get("file");
   const resend = String(form.get("resend") ?? "") === "1";
   if (!store || store.length > 200 || !target) return out({ error: "bad_request", message: "Pick a store and a month (YYYY-MM)." }, 400);
-  if (target.ym !== previousMonth().ym) return out({ error: "not_finished", message: "Only the previous month can be sent, never the current one." }, 400);
+  if (!isFinished(target)) return out({ error: "not_finished", message: "Only a finished month can be sent, never the current one." }, 400);
   if (!(file instanceof File) || file.size === 0) return out({ error: "bad_request", message: "The PDF is missing." }, 400);
   if (file.size > MAX_BYTES) return out({ error: "too_big", message: `The report is ${(file.size / 1048576).toFixed(1)} MB; the limit is 3.5 MB.` }, 413);
   const head = new TextDecoder().decode(new Uint8Array(await file.slice(0, 5).arrayBuffer()));

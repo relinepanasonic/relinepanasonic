@@ -8,7 +8,8 @@ import { useWorkspaceId } from "@/lib/useWorkspace";
 import { fmtDateTime } from "@/lib/dates";
 import { MONTH_LIST, type DataSource } from "@/lib/parse";
 import WeeklyReportButton from "@/components/WeeklyReportButton";
-import MonthlyReportPanel from "@/components/MonthlyReportPanel";
+import MonthlyReportPanel, { MONTHLY_PANEL_ID } from "@/components/MonthlyReportPanel";
+import { parseYm, previousMonth } from "@/lib/monthlyReport";
 import { reportWeek } from "@/lib/erpWeekly";
 
 export const dynamic = "force-dynamic";
@@ -136,6 +137,7 @@ export default function UploadPage() {
   }, [supabase]);
 
   // the WhatsApp group the ERP has linked per store (read-only; refreshed when you come back from linking it in the ERP)
+  const [monthlyYm, setMonthlyYm] = useState<string | null>(null);   // the month of the Monthly client report panel (null = the previous month)
   const [waGroups, setWaGroups] = useState<{ available: boolean; groups: Record<string, { group: string | null; client: string | null; erpUrl: string | null }>; erpUrl: string }>({ available: false, groups: {}, erpUrl: "" });
   useEffect(() => {
     let alive = true;
@@ -398,6 +400,12 @@ export default function UploadPage() {
   );
 
   const isBaseline = form.bulan === BASELINE;
+  // YYYY-MM of a log row, only when that month is over (the Monthly client report can be opened for it)
+  const monthOfBatch = (year: number | null, bulan: string) => {
+    const i = MONTH_LIST.indexOf(bulan); if (year == null || i < 0 || i > 11) return null;
+    const t = parseYm(`${year}-${String(i + 1).padStart(2, "0")}`); const p = previousMonth();
+    return t && t.year * 12 + t.monthIndex <= p.year * 12 + p.monthIndex ? t.ym : null;
+  };
 
   function fmtWhen(iso: string): string {
     return fmtDateTime(iso);
@@ -556,7 +564,7 @@ export default function UploadPage() {
       )}
 
       {/* ───── Monthly client report (Finish all report), previous month only ───── */}
-      {clientId && <MonthlyReportPanel uploads={uploads} erpUrl={waGroups.erpUrl} />}
+      {clientId && <MonthlyReportPanel uploads={uploads} erpUrl={waGroups.erpUrl} ym={monthlyYm} onYm={setMonthlyYm} />}
 
       {/* ───── Upload Log ───── */}
       <div className="panel" style={{ marginTop: 18 }}>
@@ -638,6 +646,10 @@ export default function UploadPage() {
                     {!b.cov && b.dealer !== "—" && b.month !== BASELINE && b.month !== "—" && (
                       <WeeklyReportButton compact store={b.dealer} week={reportWeek({ tanggal: Object.values(b.bySource).map((u) => u?.meta?.tanggal).find(Boolean), year: b.year, month: b.month, week: b.week })} />
                     )}
+                    {!b.cov && b.dealer !== "—" && b.month !== BASELINE && b.month !== "—" && (() => {
+                      const ym = monthOfBatch(b.year, b.month);
+                      return ym ? <div><a href={"#" + MONTHLY_PANEL_ID} onClick={() => setMonthlyYm(ym)} style={{ display: "inline-block", marginTop: 6, fontSize: 11.5, color: "var(--gold)", textDecoration: "underline" }}>Monthly report →</a></div> : null;
+                    })()}
                   </td>
                   <td><button onClick={() => delBatch(b)} style={delBtnStyle}>Delete</button></td>
                 </tr>

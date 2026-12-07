@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { completeWeeks, fileKey, parseYm, previousMonth, storesOfMonth, type UploadLite } from "./monthlyReport";
+import { completeWeeks, fileKey, isFinished, monthOptions, mondaysOf, parseYm, previousMonth, storesOfMonth, weekDetail, type UploadLite } from "./monthlyReport";
 
 const nov = parseYm("2026-11")!;
 // the 5 files of one week, by the start date of the week
@@ -42,11 +42,39 @@ describe("monthly report rules", () => {
     const lab = (w: string): UploadLite[] => ["perf", "spos"].map((s) => ({ source: s, meta: { store_name: "S", bulan: "November", year: 2026, week: w } }));
     const ups = [...lab("Week 1"), ...[{ source: "ads", meta: { store_name: "S", bulan: "November", year: 2026, week: "Week 1", kind: "ads" } }] as UploadLite[]];
     expect(completeWeeks(ups, "S", nov)).toEqual([]);                                                // 3 of 5 files
-    expect(storesOfMonth(ups, nov)).toEqual([{ store: "S", weeks: 0 }]);
+    expect(storesOfMonth(ups, nov).map((x) => [x.store, x.weeks])).toEqual([["S", 0]]);
   });
 
   it("lists the stores of the month, ignoring the baseline and bulk imports", () => {
     const ups: UploadLite[] = [...week("B", "2026-11-02"), ...week("A", "2026-11-09"), { source: "perf", meta: { store_name: "C", bulan: "Month Awal", year: 2026, week: "Week 1" } }, { source: "perf", meta: null }];
     expect(storesOfMonth(ups, nov).map((x) => x.store)).toEqual(["A", "B"]);
+  });
+
+  it("a month is finished once it is over: the previous month and older, never the current or a future one", () => {
+    const now = new Date("2026-12-07T03:00:00Z");
+    expect(isFinished(parseYm("2026-11")!, now)).toBe(true);
+    expect(isFinished(parseYm("2026-03")!, now)).toBe(true);
+    expect(isFinished(parseYm("2026-12")!, now)).toBe(false);
+    expect(isFinished(parseYm("2027-01")!, now)).toBe(false);
+  });
+
+  it("the Mondays of a month are its weeks", () => {
+    expect(mondaysOf(nov)).toEqual(["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"]);
+    expect(mondaysOf(parseYm("2026-02")!)).toHaveLength(4);
+  });
+
+  it("week detail says which files are missing, also for a week nobody uploaded", () => {
+    const d = weekDetail([...week("S", "2026-11-02"), ...week("S", "2026-11-09", ["group", "spos"])], "S", nov);
+    expect(d.map((w) => w.monday)).toEqual(mondaysOf(nov));
+    expect(d[0]).toMatchObject({ complete: true, missing: [] });
+    expect(d[1]).toMatchObject({ complete: false, missing: ["spos", "group"] });
+    expect(d[2]).toMatchObject({ complete: false, have: [] });
+  });
+
+  it("month options run from the first upload month to the previous month, newest first, never the current month", () => {
+    const now = new Date("2026-12-07T03:00:00Z");
+    expect(monthOptions([], now).map((m) => m.ym)).toEqual(["2026-11"]);
+    expect(monthOptions(week("S", "2026-09-07"), now).map((m) => m.ym)).toEqual(["2026-11", "2026-10", "2026-09"]);
+    expect(monthOptions(week("S", "2026-12-07"), now).map((m) => m.ym)).toEqual(["2026-11"]);
   });
 });
