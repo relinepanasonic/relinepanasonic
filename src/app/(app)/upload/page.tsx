@@ -8,6 +8,7 @@ import { useWorkspaceId } from "@/lib/useWorkspace";
 import { fmtDateTime } from "@/lib/dates";
 import { MONTH_LIST, type DataSource } from "@/lib/parse";
 import WeeklyReportButton from "@/components/WeeklyReportButton";
+import MonthlyReportPanel from "@/components/MonthlyReportPanel";
 import { reportWeek } from "@/lib/erpWeekly";
 
 export const dynamic = "force-dynamic";
@@ -553,6 +554,9 @@ export default function UploadPage() {
       {!isPageHidden(workspaceId, "/finance") && (
         <FinOpsUploadCards supabase={supabase} clientId={clientId} cities={cities} dealerOnly={dealerOnly} onDone={() => loadUploads(clientId)} />
       )}
+
+      {/* ───── Monthly client report (Finish all report), previous month only ───── */}
+      {clientId && <MonthlyReportPanel uploads={uploads} erpUrl={waGroups.erpUrl} />}
 
       {/* ───── Upload Log ───── */}
       <div className="panel" style={{ marginTop: 18 }}>

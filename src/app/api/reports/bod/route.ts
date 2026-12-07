@@ -1,12 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { fmtDate } from "@/lib/dates";
-import { renderToBuffer } from "@react-pdf/renderer";
 import { createClient } from "@/lib/supabase/server";
-import {
-  BodReportDocument, prevMonth, lastN,
-  type Summary, type BaselineVsActive, type Scope,
-} from "@/lib/bodReportPdf";
-import { BOD_T, periodOrAllLabel } from "@/lib/bodLang";
+import { renderBodPdf } from "@/lib/renderBodPdf";
+import type { Scope } from "@/lib/bodReportPdf";
 import type { Lang } from "@/lib/dashLang";
 
 export const runtime = "nodejs";
@@ -27,83 +22,14 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
 
   const f = (await req.json()) as Partial<Scope> & { lang?: Lang };
-  const year = f.year ? Number(f.year) : null;
-  const quarter = f.quarter || null;
-  const month = f.month || null;
-  const week = f.week || null;
-  const city = f.city || null;
-  const dealer = f.dealer || null;
-  const lang: Lang = f.lang === "en" || f.lang === "jp" ? f.lang : "id";
-  const t = BOD_T[lang];
+  const r = await renderBodPdf(supabase, f);
+  if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
 
-  const args = (y: number | null, q: string | null, m: string | null, w: string | null) => ({
-    p_year: y, p_quarter: q, p_month: m, p_week: w, p_city: city, p_store: dealer,
-  });
-
-  // Comparison period for the MoM deltas: the previous month when a month
-  // is picked, else the previous year when only a year is picked. With no
-  // period filter at all there is nothing meaningful to compare against,
-  // so deltas render as "—" rather than inventing a baseline.
-  let prevArgs: ReturnType<typeof args> | null = null;
-  if (year && month) {
-    const p = prevMonth(year, month);
-    prevArgs = args(p.year, null, p.month, week);
-  } else if (year) {
-    prevArgs = args(year - 1, quarter, null, week);
-  }
-
-  const [curRes, prevRes, trendRes, bvaRes] = await Promise.all([
-    supabase.rpc("dashboard_summary", args(year, quarter, month, week)),
-    prevArgs ? supabase.rpc("dashboard_summary", prevArgs) : Promise.resolve({ data: null, error: null }),
-    // Trend charts need history: a month-filtered summary only ever holds
-    // that one month's bucket, so this one drops month/week/quarter.
-    supabase.rpc("dashboard_summary", args(year, null, null, null)),
-    supabase.rpc("dashboard_baseline_vs_active", { p_city: city, p_store: dealer }),
-  ]);
-
-  if (curRes.error || !curRes.data) {
-    const noDataMsg = lang === "en" ? "No data for this filter" : lang === "jp" ? "このフィルターに該当するデータがありません" : "Tidak ada data untuk filter ini";
-    return NextResponse.json({ error: curRes.error?.message || noDataMsg }, { status: 400 });
-  }
-
-  const current = curRes.data as Summary;
-  const trendSummary = (trendRes.data as Summary) || null;
-  const upTo = year && month ? { year, month } : undefined;
-  const trend = lastN(trendSummary?.monthly_sales || [], 6, upTo);
-  const costRoasTrend = lastN(trendSummary?.cost_roas || [], 6, upTo);
-
-  const scopeLabel = dealer || city || t.scopeAllDealers;
-  const periodLabel = periodOrAllLabel(lang, f.year || "", quarter || "", month || "", week);
-  const buffer = await renderToBuffer(
-    BodReportDocument({
-      scopeLabel,
-      periodLabel,
-      generatedAt: fmtDate(new Date(), "Asia/Jakarta"), // server clock, shown in Jakarta time
-      scope: { year: f.year || "", quarter: quarter || "", month: month || "", week: week || "", city: city || "", dealer: dealer || "" },
-      current,
-      previous: (prevRes.data as Summary) || null,
-      trend,
-      costRoasTrend,
-      bva: (bvaRes.data as BaselineVsActive) || null,
-      lang,
-    })
-  );
-
-  // "year.month.dealer.RelineProject.Panasonic.pdf" — dots are the requested
-  // separator, so each segment is stripped of characters that would break a
-  // filename (or read as another dot-separated field) rather than the old
-  // dash-collapsing sanitizer.
-  const safeSeg = (v: string) => v.replace(/[\\/:*?"<>|.]/g, "").trim();
-  const yearPart = safeSeg(f.year || "AllYears");
-  const monthPart = safeSeg(month || "AllMonths");
-  const dealerPart = safeSeg(dealer || city || "AllDealers");
-  const filename = `${yearPart}.${monthPart}.${dealerPart}.RelineProject.Panasonic.pdf`;
-
-  return new NextResponse(new Uint8Array(buffer), {
+  return new NextResponse(new Uint8Array(r.buffer), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Disposition": `attachment; filename="${r.filename}"`,
     },
   });
 }
